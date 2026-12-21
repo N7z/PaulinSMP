@@ -14,6 +14,7 @@ use crate::Progress;
 use crate::http;
 
 const PARALLEL_DOWNLOADS: usize = 6;
+const PARALLEL_METADATA: usize = 16;
 const MANIFEST_DIR: &str = ".paulinsmp";
 const MANIFEST_FILE: &str = "manifest.json";
 
@@ -76,7 +77,7 @@ struct MetaDownload {
     hash: String,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct PlannedFile {
     name: String,
     relative_path: String,
@@ -86,12 +87,29 @@ struct PlannedFile {
     preserve: bool,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PlanCache {
+    index_hash: String,
+    files: Vec<PlannedFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct FileStamp {
+    size: u64,
+    modified: u128,
+    hash: String,
+}
+
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Manifest {
     #[serde(default)]
     pub files: BTreeSet<String>,
     #[serde(default)]
     pub extras: BTreeMap<String, String>,
+    #[serde(default)]
+    plan: Option<PlanCache>,
+    #[serde(default)]
+    stamps: BTreeMap<String, FileStamp>,
 }
 
 impl Manifest {
@@ -165,7 +183,92 @@ fn safe_relative(path: &str) -> Result<PathBuf> {
     Ok(relative)
 }
 
-fn plan(pack_url: &str, pack: &Pack, progress: &(dyn Fn(Progress) + Sync)) -> Result<Vec<PlannedFile>> {
+fn parallel_map<T, R, F>(items: &[T], workers: usize, work: F) -> Vec<R>
+where
+    T: Sync,
+    R: Send,
+    F: Fn(usize, &T) -> R + Sync,
+{
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
+    std::thread::scope(|scope| {
+        for _ in 0..workers.min(items.len().max(1)) {
+            scope.spawn(|| {
+                loop {
+                    let position = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(item) = items.get(position) else {
+                        break;
+                    };
+                    let result = work(position, item);
+                    if let Ok(mut results) = results.lock() {
+                        results[position] = Some(result);
+                    }
+                }
+            });
+        }
+    });
+    results
+        .into_inner()
+        .unwrap_or_default()
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn resolve_entry(
+    base: &str,
+    index_dir: &str,
+    default_format: &str,
+    entry: &IndexFile,
+) -> Result<Option<PlannedFile>> {
+    let hash_format = entry.hash_format.as_deref().unwrap_or(default_format);
+    let file_url = join_url(base, &format!("{index_dir}{}", entry.file));
+
+    if !entry.metafile {
+        return Ok(Some(PlannedFile {
+            name: entry.file.clone(),
+            relative_path: entry.file.clone(),
+            url: file_url,
+            hash_format: hash_format.to_string(),
+            hash: entry.hash.clone(),
+            preserve: entry.preserve,
+        }));
+    }
+
+    let text = http::get_text(&file_url)?;
+    verify(hash_format, &entry.hash, text.as_bytes(), &entry.file)?;
+    let meta: MetaFile = toml::from_str(&text).with_context(|| format!("{} inválido", entry.file))?;
+    if meta.side.as_deref() == Some("server") {
+        return Ok(None);
+    }
+    let url = meta
+        .download
+        .url
+        .ok_or_else(|| anyhow!("{} não tem URL de download", meta.name))?;
+    let folder = match entry.file.rfind('/') {
+        Some(position) => &entry.file[..=position],
+        None => "",
+    };
+    Ok(Some(PlannedFile {
+        name: meta.name,
+        relative_path: format!("{folder}{}", meta.filename),
+        url,
+        hash_format: meta.download.hash_format,
+        hash: meta.download.hash,
+        preserve: entry.preserve,
+    }))
+}
+
+fn plan(
+    pack_url: &str,
+    pack: &Pack,
+    cached: Option<&PlanCache>,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<Vec<PlannedFile>> {
+    if let Some(cache) = cached.filter(|cache| cache.index_hash == pack.index.hash) {
+        return Ok(cache.files.clone());
+    }
+
     let base = base_url(pack_url);
     let index_text = http::get_text(&join_url(base, &pack.index.file))?;
     verify(
@@ -181,126 +284,137 @@ fn plan(pack_url: &str, pack: &Pack, progress: &(dyn Fn(Progress) + Sync)) -> Re
     };
 
     let total = index.files.len();
-    let mut planned = Vec::new();
-    for (position, entry) in index.files.iter().enumerate() {
+    let done = AtomicUsize::new(0);
+    let progress_lock = Mutex::new(());
+    let results = parallel_map(&index.files, PARALLEL_METADATA, |_, entry| {
+        let result = resolve_entry(base, index_dir, &index.hash_format, entry);
+        let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
+        let _guard = progress_lock.lock();
         progress(Progress::Reading {
-            done: position + 1,
+            done: finished,
             total,
         });
-        let hash_format = entry.hash_format.as_deref().unwrap_or(&index.hash_format);
-        let file_url = join_url(base, &format!("{index_dir}{}", entry.file));
+        result
+    });
 
-        if entry.metafile {
-            let text = http::get_text(&file_url)?;
-            verify(hash_format, &entry.hash, text.as_bytes(), &entry.file)?;
-            let meta: MetaFile =
-                toml::from_str(&text).with_context(|| format!("{} inválido", entry.file))?;
-            if meta.side.as_deref() == Some("server") {
-                continue;
-            }
-            let url = meta
-                .download
-                .url
-                .ok_or_else(|| anyhow!("{} não tem URL de download", meta.name))?;
-            let folder = match entry.file.rfind('/') {
-                Some(position) => &entry.file[..=position],
-                None => "",
-            };
-            planned.push(PlannedFile {
-                name: meta.name,
-                relative_path: format!("{folder}{}", meta.filename),
-                url,
-                hash_format: meta.download.hash_format,
-                hash: meta.download.hash,
-                preserve: entry.preserve,
-            });
-        } else {
-            planned.push(PlannedFile {
-                name: entry.file.clone(),
-                relative_path: entry.file.clone(),
-                url: file_url,
-                hash_format: hash_format.to_string(),
-                hash: entry.hash.clone(),
-                preserve: entry.preserve,
-            });
+    let mut planned = Vec::new();
+    for result in results {
+        if let Some(file) = result? {
+            planned.push(file);
         }
     }
     Ok(planned)
 }
 
-fn needs_download(file: &PlannedFile, destination: &Path) -> bool {
-    if !destination.is_file() {
-        return true;
-    }
-    if file.preserve {
-        return false;
-    }
-    match hash_file(&file.hash_format, destination) {
-        Ok(actual) => !actual.eq_ignore_ascii_case(&file.hash),
-        Err(_) => true,
-    }
+fn stamp_of(destination: &Path) -> Option<(u64, u128)> {
+    let metadata = fs::metadata(destination).ok()?;
+    let modified = metadata
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    Some((metadata.len(), modified))
 }
 
-fn download_one(file: &PlannedFile, destination: &Path) -> Result<()> {
+fn check_local(file: &PlannedFile, destination: &Path, known: Option<&FileStamp>) -> Option<FileStamp> {
+    let (size, modified) = stamp_of(destination)?;
+    if file.preserve {
+        return Some(FileStamp {
+            size,
+            modified,
+            hash: file.hash.clone(),
+        });
+    }
+    if let Some(known) = known {
+        if known.size == size && known.modified == modified && known.hash.eq_ignore_ascii_case(&file.hash) {
+            return Some(known.clone());
+        }
+    }
+    let actual = hash_file(&file.hash_format, destination).ok()?;
+    actual.eq_ignore_ascii_case(&file.hash).then(|| FileStamp {
+        size,
+        modified,
+        hash: file.hash.clone(),
+    })
+}
+
+fn download_one(file: &PlannedFile, destination: &Path) -> Result<FileStamp> {
     http::download_to(&file.url, destination)?;
     let actual = hash_file(&file.hash_format, destination)?;
     if !actual.eq_ignore_ascii_case(&file.hash) {
         let _ = fs::remove_file(destination);
         bail!("arquivo corrompido: {}", file.name);
     }
-    Ok(())
+    let (size, modified) = stamp_of(destination).ok_or_else(|| anyhow!("arquivo sumiu: {}", file.name))?;
+    Ok(FileStamp {
+        size,
+        modified,
+        hash: file.hash.clone(),
+    })
 }
 
-pub fn sync(pack_url: &str, pack: &Pack, game_dir: &Path, progress: &(dyn Fn(Progress) + Sync)) -> Result<()> {
-    let planned = plan(pack_url, pack, progress)?;
+pub fn sync(
+    pack_url: &str,
+    pack: &Pack,
+    game_dir: &Path,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<()> {
+    let mut manifest = Manifest::load(game_dir);
+    let planned = plan(pack_url, pack, manifest.plan.as_ref(), progress)?;
     fs::create_dir_all(game_dir)?;
 
-    let mut pending = Vec::new();
+    let mut targets = Vec::with_capacity(planned.len());
     for file in &planned {
-        let destination = game_dir.join(safe_relative(&file.relative_path)?);
-        if needs_download(file, &destination) {
-            pending.push((file.clone(), destination));
+        targets.push((file.clone(), game_dir.join(safe_relative(&file.relative_path)?)));
+    }
+
+    progress(Progress::Step("Conferindo os mods instalados...".into()));
+    let checks = parallel_map(&targets, PARALLEL_METADATA, |_, (file, destination)| {
+        check_local(file, destination, manifest.stamps.get(&file.relative_path))
+    });
+
+    let mut stamps = BTreeMap::new();
+    let mut pending = Vec::new();
+    for ((file, destination), check) in targets.into_iter().zip(checks) {
+        match check {
+            Some(stamp) => {
+                stamps.insert(file.relative_path.clone(), stamp);
+            }
+            None => pending.push((file, destination)),
         }
     }
 
     let total = pending.len();
     let done = AtomicUsize::new(0);
-    let queue = Mutex::new(pending.into_iter());
-    let errors = Mutex::new(Vec::new());
     let progress_lock = Mutex::new(());
-
-    std::thread::scope(|scope| {
-        for _ in 0..PARALLEL_DOWNLOADS {
-            scope.spawn(|| {
-                loop {
-                    let next = queue.lock().ok().and_then(|mut queue| queue.next());
-                    let Some((file, destination)) = next else {
-                        break;
-                    };
-                    if let Err(error) = download_one(&file, &destination) {
-                        if let Ok(mut errors) = errors.lock() {
-                            errors.push(format!("{}: {error:#}", file.name));
-                        }
-                        continue;
-                    }
-                    let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
-                    let _guard = progress_lock.lock();
-                    progress(Progress::Downloading {
-                        done: finished,
-                        total,
-                        name: file.name.clone(),
-                    });
-                }
+    let results = parallel_map(&pending, PARALLEL_DOWNLOADS, |_, (file, destination)| {
+        let result = download_one(file, destination);
+        if result.is_ok() {
+            let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
+            let _guard = progress_lock.lock();
+            progress(Progress::Downloading {
+                done: finished,
+                total,
+                name: file.name.clone(),
             });
         }
+        result
     });
 
-    let errors = errors.into_inner().unwrap_or_default();
+    let mut errors = Vec::new();
+    for ((file, _), result) in pending.iter().zip(results) {
+        match result {
+            Ok(stamp) => {
+                stamps.insert(file.relative_path.clone(), stamp);
+            }
+            Err(error) => errors.push(format!("{}: {error:#}", file.name)),
+        }
+    }
     if !errors.is_empty() {
         bail!("{} arquivo(s) falharam: {}", errors.len(), errors.join("; "));
     }
 
-    let mut manifest = Manifest::load(game_dir);
     let current: BTreeSet<String> = planned.iter().map(|file| file.relative_path.clone()).collect();
     for stale in manifest.files.difference(&current) {
         if let Ok(relative) = safe_relative(stale) {
@@ -308,6 +422,11 @@ pub fn sync(pack_url: &str, pack: &Pack, game_dir: &Path, progress: &(dyn Fn(Pro
         }
     }
     manifest.files = current;
+    manifest.stamps = stamps;
+    manifest.plan = Some(PlanCache {
+        index_hash: pack.index.hash.clone(),
+        files: planned,
+    });
     manifest.save(game_dir)?;
     Ok(())
 }

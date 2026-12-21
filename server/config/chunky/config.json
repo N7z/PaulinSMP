@@ -1,7 +1,7 @@
 {
   "version": 2,
   "language": "pt_BR",
-  "continueOnRestart": false,
+  "continueOnRestart": true,
   "forceLoadExistingChunks": false,
   "silent": false,
   "updateInterval": 1

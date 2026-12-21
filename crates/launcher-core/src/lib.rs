@@ -49,7 +49,7 @@ pub struct Prepared {
 pub fn game_dir_for(launcher: &DetectedLauncher) -> PathBuf {
     match launcher.kind {
         LauncherKind::Prism => prism::game_dir(&launcher.data_dir),
-        LauncherKind::Official => official::game_dir(),
+        LauncherKind::Official | LauncherKind::SkLauncher => official::game_dir(),
     }
 }
 
@@ -73,7 +73,9 @@ pub fn prepare(
     let memory_mb = memory_override.unwrap_or(remote.memory_mb);
     let game_dir = match launcher.kind {
         LauncherKind::Prism => prism::prepare(&launcher.data_dir, &pack.versions, memory_mb)?,
-        LauncherKind::Official => official::prepare(&launcher.data_dir, &pack.versions, memory_mb)?,
+        LauncherKind::Official | LauncherKind::SkLauncher => {
+            official::prepare(&launcher.data_dir, &pack.versions, memory_mb)?
+        }
     };
 
     packwiz::sync(&remote.pack_url, &pack, &game_dir, progress)?;

@@ -29,7 +29,7 @@ use server_tab::{ServerInfo, ServerPing};
 use theme::color;
 
 const WATCH_INTERVAL: Duration = Duration::from_secs(2);
-const OPENING_TIMEOUT: Duration = Duration::from_secs(120);
+const OPENING_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PlayTab {
@@ -81,6 +81,14 @@ impl LauncherApp {
 
     fn rescan(&mut self) {
         self.found = detect_all();
+
+        if let Some(selected) = self.config.selected.clone() {
+            let repaired = selected.clone().repaired();
+            if repaired.as_ref() != Some(&selected) {
+                self.config.selected = repaired;
+                self.save();
+            }
+        }
 
         if let Some(selected) = &self.config.selected {
             if !selected.still_exists() {
@@ -169,9 +177,10 @@ impl LauncherApp {
     }
 
     fn play(&mut self, cx: &mut Context<Self>) {
-        if self.busy || self.game_running || self.is_opening() {
+        if self.busy || self.game_running {
             return;
         }
+        self.opening_since = None;
         let Some(launcher) = self.config.selected.clone() else {
             self.status = "Escolha um launcher primeiro.".into();
             return;
@@ -259,6 +268,10 @@ impl LauncherApp {
                 LauncherKind::Official => {
                     "Tudo certo! Escolha o perfil PaulinSMP no launcher e clique em Jogar.".into()
                 }
+                LauncherKind::SkLauncher => {
+                    "Tudo certo! Escolha a instalação PaulinSMP no SKlauncher e clique em Jogar."
+                        .into()
+                }
             },
             Err(error) => format!("Mods prontos, mas não deu pra abrir o launcher: {error}").into(),
         };
@@ -279,7 +292,14 @@ impl LauncherApp {
                 return;
             };
             this.update(cx, |this, cx| {
-                let launcher = from_manual_path(exe);
+                let launcher = match from_manual_path(exe) {
+                    Ok(launcher) => launcher,
+                    Err(message) => {
+                        this.status = message.into();
+                        cx.notify();
+                        return;
+                    }
+                };
                 if !this.found.contains(&launcher) {
                     this.found.push(launcher.clone());
                 }
@@ -480,7 +500,7 @@ impl Render for LauncherApp {
         } else if self.game_running {
             ("Jogando", false)
         } else if self.is_opening() {
-            ("Abrindo", false)
+            ("Abrindo", true)
         } else {
             ("Jogar", true)
         };

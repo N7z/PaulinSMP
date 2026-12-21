@@ -28,6 +28,14 @@ pub fn launch(launcher: &DetectedLauncher, server_address: Option<&str>) -> io::
             c.arg("run").arg(id).args(&args);
             c
         }
+        LaunchTarget::JavaJar { java, jar } => {
+            let mut c = Command::new(java);
+            if let Some(dir) = jar.parent() {
+                c.current_dir(dir);
+            }
+            c.arg("-Xmx512M").arg("-jar").arg(jar);
+            c
+        }
         LaunchTarget::StoreApp(app_id) => {
             let mut c = Command::new("explorer.exe");
             c.arg(format!("shell:AppsFolder\\{app_id}"));

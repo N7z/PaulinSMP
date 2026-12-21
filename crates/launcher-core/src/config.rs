@@ -9,6 +9,10 @@ use crate::DetectedLauncher;
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub selected: Option<DetectedLauncher>,
+    #[serde(default)]
+    pub memory_mb: Option<u32>,
+    #[serde(default)]
+    pub close_on_play: bool,
 }
 
 impl Config {

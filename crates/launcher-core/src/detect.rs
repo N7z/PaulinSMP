@@ -90,9 +90,7 @@ const STORE_PACKAGE: &str = "Microsoft.4297127D64EC6_8wekyb3d8bbwe";
 fn official_data_dir() -> PathBuf {
     #[cfg(windows)]
     {
-        dirs::data_dir()
-            .unwrap_or_default()
-            .join(".minecraft")
+        dirs::data_dir().unwrap_or_default().join(".minecraft")
     }
     #[cfg(not(windows))]
     {
@@ -167,11 +165,20 @@ fn detect_prism() -> Vec<DetectedLauncher> {
     {
         let mut candidates = Vec::new();
         if let Some(local) = dirs::data_local_dir() {
-            candidates.push(local.join("Programs").join("PrismLauncher").join("prismlauncher.exe"));
+            candidates.push(
+                local
+                    .join("Programs")
+                    .join("PrismLauncher")
+                    .join("prismlauncher.exe"),
+            );
         }
         for var in ["ProgramFiles", "ProgramFiles(x86)"] {
             if let Some(dir) = std::env::var_os(var) {
-                candidates.push(PathBuf::from(dir).join("PrismLauncher").join("prismlauncher.exe"));
+                candidates.push(
+                    PathBuf::from(dir)
+                        .join("PrismLauncher")
+                        .join("prismlauncher.exe"),
+                );
             }
         }
         if let Some(home) = dirs::home_dir() {

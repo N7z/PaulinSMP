@@ -212,35 +212,142 @@ pub fn primary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) 
 }
 
 pub fn secondary_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    button_base(
-        id,
-        theme::SURFACE_RAISED,
-        theme::SURFACE_RAISED_HOVER,
-        theme::SURFACE,
-        Some(theme::BORDER_STRONG),
-        theme::TEXT,
-    )
-    .px_6()
-    .py_2()
-    .text_sm()
-    .font_weight(FontWeight::SEMIBOLD)
-    .child(label.into())
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .px_6()
+        .py_2()
+        .rounded(theme::RADIUS)
+        .border_1()
+        .border_color(color(theme::BORDER_STRONG))
+        .bg(color(theme::SURFACE_RAISED))
+        .text_color(color(theme::TEXT))
+        .text_sm()
+        .font_weight(FontWeight::SEMIBOLD)
+        .cursor_pointer()
+        .hover(|style| style.bg(color(theme::SURFACE_RAISED_HOVER)))
+        .active(|style| {
+            style
+                .bg(color(theme::SURFACE))
+                .border_color(color(theme::ACCENT))
+        })
+        .child(label.into())
 }
 
-pub fn play_button(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    button_base(
-        id,
-        theme::ACCENT,
-        theme::ACCENT_HOVER,
-        theme::ACCENT_PRESSED,
-        None,
-        theme::TEXT_ON_ACCENT,
-    )
-    .h(px(58.0))
-    .px_12()
-    .gap_3()
-    .child(play_icon())
-    .child(display(label).text_size(px(30.0)))
+pub fn option_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    active: bool,
+) -> Stateful<Div> {
+    let (bg, hover, border, text) = if active {
+        (
+            theme::ACCENT,
+            theme::ACCENT_HOVER,
+            theme::ACCENT,
+            theme::TEXT_ON_ACCENT,
+        )
+    } else {
+        (
+            theme::SURFACE_RAISED,
+            theme::SURFACE_RAISED_HOVER,
+            theme::BORDER_STRONG,
+            theme::TEXT,
+        )
+    };
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_w(px(64.0))
+        .px_4()
+        .py(px(6.0))
+        .rounded(theme::RADIUS)
+        .border_1()
+        .border_color(color(border))
+        .bg(color(bg))
+        .text_color(color(text))
+        .text_sm()
+        .font_weight(FontWeight::BOLD)
+        .cursor_pointer()
+        .hover(move |style| style.bg(color(hover)))
+        .child(label.into())
+}
+
+pub fn toggle(id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
+    let (track, knob) = if on {
+        (theme::ACCENT, theme::TEXT)
+    } else {
+        (theme::SURFACE_RAISED, theme::TEXT_MUTED)
+    };
+    div()
+        .id(id)
+        .flex()
+        .flex_none()
+        .items_center()
+        .w(px(44.0))
+        .h(px(24.0))
+        .px(px(3.0))
+        .rounded_full()
+        .border_1()
+        .border_color(color(if on {
+            theme::ACCENT
+        } else {
+            theme::BORDER_STRONG
+        }))
+        .bg(color(track))
+        .cursor_pointer()
+        .when(on, |track| track.justify_end())
+        .child(div().size(px(16.0)).rounded_full().bg(color(knob)))
+}
+
+pub fn setting_row(label: impl Into<SharedString>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap_6()
+        .min_h(px(44.0))
+        .child(
+            div()
+                .flex_none()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(label.into()),
+        )
+}
+
+pub fn play_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    enabled: bool,
+) -> Stateful<Div> {
+    let base = if enabled {
+        button_base(
+            id,
+            theme::ACCENT,
+            theme::ACCENT_HOVER,
+            theme::ACCENT_PRESSED,
+            None,
+            theme::TEXT_ON_ACCENT,
+        )
+    } else {
+        button_base(
+            id,
+            theme::SURFACE_RAISED,
+            theme::SURFACE_RAISED,
+            theme::SURFACE_RAISED,
+            Some(theme::BORDER_STRONG),
+            theme::TEXT_MUTED,
+        )
+        .cursor_default()
+    };
+    base.h(px(58.0))
+        .px_12()
+        .gap_3()
+        .child(play_icon())
+        .child(display(label).text_size(px(30.0)))
 }
 
 fn play_icon() -> Div {
@@ -319,78 +426,49 @@ pub fn selectable_card(
             theme::TEXT_MUTED,
         )
     };
-    slanted(
-        id,
-        SlantColors {
-            fill: bg,
-            hover,
-            pressed: if selected {
-                theme::ACCENT_PRESSED
-            } else {
-                theme::SURFACE_RAISED
-            },
-            border: Some(border),
-        },
-        title_color,
-    )
-    .flex_col()
-    .items_stretch()
-    .justify_between()
-    .w(theme::CARD_WIDTH)
-    .min_h(theme::CARD_HEIGHT)
-    .gap_3()
-    .pl(px(30.0))
-    .pr(px(24.0))
-    .py_4()
-    .child(
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(color(detail_color))
-                    .child(if selected {
-                        "SELECIONADO"
-                    } else {
-                        "DISPONÍVEL"
-                    }),
-            )
-            .child(
-                div()
-                    .size(px(10.0))
-                    .rounded_full()
-                    .border_2()
-                    .border_color(color(if selected {
-                        theme::TEXT_ON_ACCENT
-                    } else {
-                        theme::BORDER_STRONG
-                    }))
-                    .when(selected, |dot| dot.bg(color(theme::TEXT_ON_ACCENT))),
-            ),
-    )
-    .child(
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                display(title)
-                    .whitespace_normal()
-                    .text_size(px(20.0))
-                    .line_height(px(22.0))
-                    .text_color(color(title_color)),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(color(detail_color))
-                    .truncate()
-                    .child(detail.into()),
-            ),
-    )
+    let pressed = if selected {
+        theme::ACCENT_PRESSED
+    } else {
+        theme::SURFACE_RAISED
+    };
+    div()
+        .id(id)
+        .flex()
+        .rounded(theme::RADIUS_LG)
+        .border_1()
+        .border_color(color(border))
+        .bg(color(bg))
+        .cursor_pointer()
+        .hover(move |style| style.bg(color(hover)))
+        .active(move |style| style.bg(color(pressed)).border_color(color(theme::ACCENT)))
+        .flex_col()
+        .items_stretch()
+        .justify_between()
+        .w(theme::CARD_WIDTH)
+        .min_h(theme::CARD_HEIGHT)
+        .gap_3()
+        .px_5()
+        .py_4()
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    display(title)
+                        .whitespace_normal()
+                        .text_size(px(20.0))
+                        .line_height(px(22.0))
+                        .text_color(color(title_color)),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(color(detail_color))
+                        .truncate()
+                        .child(detail.into()),
+                ),
+        )
 }
 
 pub fn top_bar() -> Div {

@@ -5,6 +5,8 @@ use crate::http;
 
 pub const DEFAULT_CONFIG_URL: &str =
     "https://raw.githubusercontent.com/N7z/PaulinSMP/main/launcher.json";
+pub const DEFAULT_SERVER_NAME: &str = "PaulinSMP";
+pub const DEFAULT_SERVER_ADDRESS: &str = "enx-cirion-98.enx.host:10005";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RemoteConfig {

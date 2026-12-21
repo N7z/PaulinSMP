@@ -18,6 +18,8 @@ pub const ACCENT_HOVER: u32 = 0xff7891;
 pub const ACCENT_PRESSED: u32 = 0xe0405f;
 pub const ACCENT_SOFT: u32 = 0x3a1a37;
 
+pub const SUCCESS: u32 = 0x4ade80;
+
 pub const TEXT: u32 = 0xffffff;
 pub const TEXT_MUTED: u32 = 0xa9a5cc;
 pub const TEXT_DIM: u32 = 0x6c6893;
@@ -36,7 +38,7 @@ pub const TOP_BAR_HEIGHT: Pixels = px(68.0);
 pub const BOTTOM_BAR_HEIGHT: Pixels = px(84.0);
 pub const SIDE_PANEL_WIDTH: Pixels = px(270.0);
 pub const CARD_WIDTH: Pixels = px(312.0);
-pub const CARD_HEIGHT: Pixels = px(112.0);
+pub const CARD_HEIGHT: Pixels = px(70.0);
 
 pub fn color(hex: u32) -> Rgba {
     rgb(hex)

@@ -67,6 +67,19 @@ struct MetaFile {
     #[serde(default)]
     side: Option<String>,
     download: MetaDownload,
+    #[serde(default)]
+    update: Option<MetaUpdate>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct MetaUpdate {
+    modrinth: Option<ModrinthUpdate>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ModrinthUpdate {
+    #[serde(rename = "mod-id")]
+    mod_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -130,6 +143,13 @@ impl Manifest {
         fs::write(path, serde_json::to_string_pretty(self)?)?;
         Ok(())
     }
+}
+
+pub fn forget_checks(game_dir: &Path) -> Result<()> {
+    let mut manifest = Manifest::load(game_dir);
+    manifest.plan = None;
+    manifest.stamps.clear();
+    manifest.save(game_dir)
 }
 
 pub fn fetch_pack(pack_url: &str) -> Result<Pack> {
@@ -237,7 +257,8 @@ fn resolve_entry(
 
     let text = http::get_text(&file_url)?;
     verify(hash_format, &entry.hash, text.as_bytes(), &entry.file)?;
-    let meta: MetaFile = toml::from_str(&text).with_context(|| format!("{} inválido", entry.file))?;
+    let meta: MetaFile =
+        toml::from_str(&text).with_context(|| format!("{} inválido", entry.file))?;
     if meta.side.as_deref() == Some("server") {
         return Ok(None);
     }
@@ -259,6 +280,165 @@ fn resolve_entry(
     }))
 }
 
+pub(crate) struct FetchedIndex {
+    base: String,
+    index_dir: String,
+    index: Index,
+}
+
+fn fetch_index(pack_url: &str, pack: &Pack) -> Result<FetchedIndex> {
+    let base = base_url(pack_url).to_string();
+    let index_text = http::get_text(&join_url(&base, &pack.index.file))?;
+    verify(
+        &pack.index.hash_format,
+        &pack.index.hash,
+        index_text.as_bytes(),
+        "index.toml",
+    )?;
+    let index: Index = toml::from_str(&index_text).context("index.toml inválido")?;
+    let index_dir = match pack.index.file.rfind('/') {
+        Some(position) => pack.index.file[..=position].to_string(),
+        None => String::new(),
+    };
+    Ok(FetchedIndex {
+        base,
+        index_dir,
+        index,
+    })
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ModSide {
+    Client,
+    Server,
+    Both,
+}
+
+#[derive(Debug, Clone)]
+pub struct ModEntry {
+    pub name: String,
+    pub filename: String,
+    pub side: ModSide,
+    pub project_id: Option<String>,
+    pub description: Option<String>,
+    pub library: bool,
+}
+
+impl ModEntry {
+    pub fn page_url(&self) -> Option<String> {
+        self.project_id
+            .as_ref()
+            .map(|id| format!("https://modrinth.com/project/{id}"))
+    }
+}
+
+pub fn list_mods(
+    pack_url: &str,
+    pack: &Pack,
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<Vec<ModEntry>> {
+    let fetched = fetch_index(pack_url, pack)?;
+    let metafiles: Vec<&IndexFile> = fetched
+        .index
+        .files
+        .iter()
+        .filter(|entry| entry.metafile)
+        .collect();
+
+    let total = metafiles.len();
+    let done = AtomicUsize::new(0);
+    let progress_lock = Mutex::new(());
+    let results = parallel_map(&metafiles, PARALLEL_METADATA, |_, entry| {
+        let hash_format = entry
+            .hash_format
+            .as_deref()
+            .unwrap_or(&fetched.index.hash_format);
+        let url = join_url(
+            &fetched.base,
+            &format!("{}{}", fetched.index_dir, entry.file),
+        );
+        let result = http::get_text(&url).and_then(|text| {
+            verify(hash_format, &entry.hash, text.as_bytes(), &entry.file)?;
+            toml::from_str::<MetaFile>(&text).with_context(|| format!("{} inválido", entry.file))
+        });
+        let finished = done.fetch_add(1, Ordering::SeqCst) + 1;
+        let _guard = progress_lock.lock();
+        progress(Progress::Reading {
+            done: finished,
+            total,
+        });
+        result
+    });
+
+    let mut mods = Vec::with_capacity(results.len());
+    for result in results {
+        let meta = result?;
+        mods.push(ModEntry {
+            name: meta.name,
+            filename: meta.filename,
+            side: match meta.side.as_deref() {
+                Some("client") => ModSide::Client,
+                Some("server") => ModSide::Server,
+                _ => ModSide::Both,
+            },
+            project_id: meta
+                .update
+                .and_then(|update| update.modrinth)
+                .map(|modrinth| modrinth.mod_id),
+            description: None,
+            library: false,
+        });
+    }
+
+    if let Ok(details) = modrinth_details(&mods) {
+        for entry in &mut mods {
+            if let Some(detail) = entry.project_id.as_ref().and_then(|id| details.get(id)) {
+                entry.description = Some(detail.description.clone());
+                entry.library = detail.categories.iter().any(|c| c == "library");
+            }
+        }
+    }
+
+    mods.sort_by_key(|entry| entry.name.to_lowercase());
+    Ok(mods)
+}
+
+#[derive(Debug, Deserialize)]
+struct ModrinthProject {
+    id: String,
+    description: String,
+    #[serde(default)]
+    categories: Vec<String>,
+}
+
+fn percent_encode(text: &str) -> String {
+    text.bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (byte as char).to_string()
+            }
+            other => format!("%{other:02X}"),
+        })
+        .collect()
+}
+
+fn modrinth_details(mods: &[ModEntry]) -> Result<BTreeMap<String, ModrinthProject>> {
+    let ids: Vec<&str> = mods
+        .iter()
+        .filter_map(|entry| entry.project_id.as_deref())
+        .collect();
+    if ids.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let query = percent_encode(&serde_json::to_string(&ids)?);
+    let text = http::get_text(&format!("https://api.modrinth.com/v2/projects?ids={query}"))?;
+    let projects: Vec<ModrinthProject> = serde_json::from_str(&text)?;
+    Ok(projects
+        .into_iter()
+        .map(|project| (project.id.clone(), project))
+        .collect())
+}
+
 fn plan(
     pack_url: &str,
     pack: &Pack,
@@ -269,19 +449,13 @@ fn plan(
         return Ok(cache.files.clone());
     }
 
-    let base = base_url(pack_url);
-    let index_text = http::get_text(&join_url(base, &pack.index.file))?;
-    verify(
-        &pack.index.hash_format,
-        &pack.index.hash,
-        index_text.as_bytes(),
-        "index.toml",
-    )?;
-    let index: Index = toml::from_str(&index_text).context("index.toml inválido")?;
-    let index_dir = match pack.index.file.rfind('/') {
-        Some(position) => &pack.index.file[..=position],
-        None => "",
-    };
+    let FetchedIndex {
+        base,
+        index_dir,
+        index,
+    } = fetch_index(pack_url, pack)?;
+    let base = base.as_str();
+    let index_dir = index_dir.as_str();
 
     let total = index.files.len();
     let done = AtomicUsize::new(0);
@@ -317,7 +491,11 @@ fn stamp_of(destination: &Path) -> Option<(u64, u128)> {
     Some((metadata.len(), modified))
 }
 
-fn check_local(file: &PlannedFile, destination: &Path, known: Option<&FileStamp>) -> Option<FileStamp> {
+fn check_local(
+    file: &PlannedFile,
+    destination: &Path,
+    known: Option<&FileStamp>,
+) -> Option<FileStamp> {
     let (size, modified) = stamp_of(destination)?;
     if file.preserve {
         return Some(FileStamp {
@@ -327,7 +505,10 @@ fn check_local(file: &PlannedFile, destination: &Path, known: Option<&FileStamp>
         });
     }
     if let Some(known) = known {
-        if known.size == size && known.modified == modified && known.hash.eq_ignore_ascii_case(&file.hash) {
+        if known.size == size
+            && known.modified == modified
+            && known.hash.eq_ignore_ascii_case(&file.hash)
+        {
             return Some(known.clone());
         }
     }
@@ -346,7 +527,8 @@ fn download_one(file: &PlannedFile, destination: &Path) -> Result<FileStamp> {
         let _ = fs::remove_file(destination);
         bail!("arquivo corrompido: {}", file.name);
     }
-    let (size, modified) = stamp_of(destination).ok_or_else(|| anyhow!("arquivo sumiu: {}", file.name))?;
+    let (size, modified) =
+        stamp_of(destination).ok_or_else(|| anyhow!("arquivo sumiu: {}", file.name))?;
     Ok(FileStamp {
         size,
         modified,
@@ -366,7 +548,10 @@ pub fn sync(
 
     let mut targets = Vec::with_capacity(planned.len());
     for file in &planned {
-        targets.push((file.clone(), game_dir.join(safe_relative(&file.relative_path)?)));
+        targets.push((
+            file.clone(),
+            game_dir.join(safe_relative(&file.relative_path)?),
+        ));
     }
 
     progress(Progress::Step("Conferindo os mods instalados...".into()));
@@ -412,10 +597,17 @@ pub fn sync(
         }
     }
     if !errors.is_empty() {
-        bail!("{} arquivo(s) falharam: {}", errors.len(), errors.join("; "));
+        bail!(
+            "{} arquivo(s) falharam: {}",
+            errors.len(),
+            errors.join("; ")
+        );
     }
 
-    let current: BTreeSet<String> = planned.iter().map(|file| file.relative_path.clone()).collect();
+    let current: BTreeSet<String> = planned
+        .iter()
+        .map(|file| file.relative_path.clone())
+        .collect();
     for stale in manifest.files.difference(&current) {
         if let Ok(relative) = safe_relative(stale) {
             let _ = fs::remove_file(game_dir.join(relative));
@@ -434,6 +626,11 @@ pub fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn encodes_query() {
+        assert_eq!(percent_encode(r#"["a b"]"#), "%5B%22a%20b%22%5D");
+    }
 
     #[test]
     fn base_url_keeps_trailing_slash() {

@@ -25,7 +25,11 @@ pub fn version_id(versions: &Versions, fabric: &str) -> String {
     format!("fabric-loader-{fabric}-{}", versions.minecraft)
 }
 
-fn install_fabric_version(minecraft_dir: &Path, versions: &Versions, fabric: &str) -> Result<String> {
+fn install_fabric_version(
+    minecraft_dir: &Path,
+    versions: &Versions,
+    fabric: &str,
+) -> Result<String> {
     let id = version_id(versions, fabric);
     let version_dir = minecraft_dir.join("versions").join(&id);
     let json_path = version_dir.join(format!("{id}.json"));
@@ -84,7 +88,12 @@ pub fn upsert_profile(document: &mut Value, version_id: &str, game_dir: &Path, m
     root.entry("settings").or_insert(json!({}));
 }
 
-fn write_profiles(minecraft_dir: &Path, version_id: &str, game_dir: &Path, memory_mb: u32) -> Result<()> {
+fn write_profiles(
+    minecraft_dir: &Path,
+    version_id: &str,
+    game_dir: &Path,
+    memory_mb: u32,
+) -> Result<()> {
     let existing: Vec<PathBuf> = PROFILE_FILES
         .iter()
         .map(|name| minecraft_dir.join(name))
@@ -131,7 +140,12 @@ mod tests {
             "settings": { "keepLauncherOpen": true },
             "version": 3
         });
-        upsert_profile(&mut document, "fabric-loader-0.20.1-1.21.1", Path::new("/jogo"), 4096);
+        upsert_profile(
+            &mut document,
+            "fabric-loader-0.20.1-1.21.1",
+            Path::new("/jogo"),
+            4096,
+        );
         assert_eq!(document["profiles"]["outro"]["name"], "Vanilla");
         assert_eq!(document["settings"]["keepLauncherOpen"], true);
         assert_eq!(

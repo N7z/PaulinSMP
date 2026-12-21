@@ -1,6 +1,6 @@
 {
   "pack_url": "https://raw.githubusercontent.com/N7z/PaulinSMP/main/pack/pack.toml",
   "server_name": "PaulinSMP",
-  "server_address": "localhost",
+  "server_address": "enx-cirion-98.enx.host:10005",
   "memory_mb": 4096
 }

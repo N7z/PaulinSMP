@@ -82,6 +82,9 @@ mod tests {
 
         fs::write(dir.path().join("servers.dat"), b"editado").unwrap();
         ensure(dir.path(), "PaulinSMP", "outro.ip").unwrap();
-        assert_eq!(fs::read(dir.path().join("servers.dat")).unwrap(), b"editado");
+        assert_eq!(
+            fs::read(dir.path().join("servers.dat")).unwrap(),
+            b"editado"
+        );
     }
 }

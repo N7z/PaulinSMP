@@ -1,13 +1,17 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod components;
+mod mods_page;
+mod server_tab;
+mod settings_page;
 mod theme;
 
 use components::{
     bottom_bar, brand, display, nav_tab, panel, play_button, primary_button, secondary_button,
     section_label, selectable_card, sub_tab, sub_tab_bar, top_bar,
 };
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use futures::channel::mpsc;
@@ -17,27 +21,59 @@ use gpui::{
 };
 use gpui_platform::application;
 use launcher_core::{
-    Config, DetectedLauncher, LauncherKind, Prepared, Progress, detect_all, from_manual_path,
-    launch, prepare,
+    Config, DetectedLauncher, GameWatcher, LauncherKind, Prepared, Progress, detect_all,
+    from_manual_path, game_dir_for, launch, prepare,
 };
+use mods_page::{ModFilter, ModsState};
+use server_tab::{ServerInfo, ServerPing};
 use theme::color;
 
+const WATCH_INTERVAL: Duration = Duration::from_secs(2);
+const OPENING_TIMEOUT: Duration = Duration::from_secs(120);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PlayTab {
+    Launchers,
+    Server,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Play,
+    Mods,
+    Settings,
+}
+
 struct LauncherApp {
+    page: Page,
+    play_tab: PlayTab,
+    server: ServerInfo,
+    mods: ModsState,
+    mod_filter: ModFilter,
     found: Vec<DetectedLauncher>,
     config: Config,
     status: SharedString,
     busy: bool,
     progress: Option<f32>,
+    game_running: bool,
+    opening_since: Option<Instant>,
 }
 
 impl LauncherApp {
     fn new() -> Self {
         let mut app = Self {
+            page: Page::Play,
+            play_tab: PlayTab::Launchers,
+            server: ServerInfo::default(),
+            mods: ModsState::Idle,
+            mod_filter: ModFilter::Mods,
             found: Vec::new(),
             config: Config::load(),
             status: "".into(),
             busy: false,
             progress: None,
+            game_running: false,
+            opening_since: None,
         };
         app.rescan();
         app
@@ -77,8 +113,63 @@ impl LauncherApp {
         }
     }
 
+    fn is_opening(&self) -> bool {
+        self.opening_since
+            .is_some_and(|since| since.elapsed() < OPENING_TIMEOUT)
+    }
+
+    fn watch_game(&self, cx: &mut Context<Self>) {
+        let watcher = Arc::new(Mutex::new(GameWatcher::new()));
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(WATCH_INTERVAL).await;
+                let Ok(game_dir) = this.update(cx, |this, _| {
+                    this.config.selected.as_ref().map(game_dir_for)
+                }) else {
+                    break;
+                };
+                let running = match game_dir {
+                    Some(game_dir) => {
+                        let watcher = watcher.clone();
+                        cx.background_executor()
+                            .spawn(async move {
+                                watcher
+                                    .lock()
+                                    .map(|mut watcher| watcher.is_running(&game_dir))
+                                    .unwrap_or(false)
+                            })
+                            .await
+                    }
+                    None => false,
+                };
+                if this
+                    .update(cx, |this, cx| this.set_game_running(running, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn set_game_running(&mut self, running: bool, cx: &mut Context<Self>) {
+        if running || !self.is_opening() {
+            self.opening_since = None;
+        }
+        if running != self.game_running {
+            self.game_running = running;
+            self.status = if running {
+                "Bom jogo!".into()
+            } else {
+                "O jogo foi fechado.".into()
+            };
+        }
+        cx.notify();
+    }
+
     fn play(&mut self, cx: &mut Context<Self>) {
-        if self.busy {
+        if self.busy || self.game_running || self.is_opening() {
             return;
         }
         let Some(launcher) = self.config.selected.clone() else {
@@ -91,9 +182,10 @@ impl LauncherApp {
 
         let (sender, mut receiver) = mpsc::unbounded::<Progress>();
         let worker_launcher = launcher.clone();
+        let memory = self.config.memory_mb;
         let task = cx.background_executor().spawn(async move {
             let sender = Mutex::new(sender);
-            prepare(&worker_launcher, &|progress| {
+            prepare(&worker_launcher, memory, &|progress| {
                 if let Ok(sender) = sender.lock() {
                     let _ = sender.unbounded_send(progress);
                 }
@@ -110,7 +202,7 @@ impl LauncherApp {
             }
             let result = task.await;
             this.update(cx, |this, cx| {
-                this.finish(&launcher, result);
+                this.finish(&launcher, result, cx);
                 cx.notify();
             })
             .ok();
@@ -135,7 +227,12 @@ impl LauncherApp {
         }
     }
 
-    fn finish(&mut self, launcher: &DetectedLauncher, result: anyhow::Result<Prepared>) {
+    fn finish(
+        &mut self,
+        launcher: &DetectedLauncher,
+        result: anyhow::Result<Prepared>,
+        cx: &mut Context<Self>,
+    ) {
         self.busy = false;
         self.progress = None;
         let prepared = match result {
@@ -146,9 +243,19 @@ impl LauncherApp {
             }
         };
         let address = prepared.remote.server_address.as_str();
-        self.status = match launch(launcher, Some(address)) {
+        let launched = launch(launcher, Some(address));
+        if launched.is_ok() && self.config.close_on_play {
+            cx.quit();
+            return;
+        }
+        if launched.is_ok() {
+            self.opening_since = Some(Instant::now());
+        }
+        self.status = match launched {
             Ok(()) => match launcher.kind {
-                LauncherKind::Prism => format!("Tudo certo! Abrindo o Prism e entrando em {address}...").into(),
+                LauncherKind::Prism => {
+                    format!("Tudo certo! Abrindo o Prism e entrando em {address}...").into()
+                }
                 LauncherKind::Official => {
                     "Tudo certo! Escolha o perfil PaulinSMP no launcher e clique em Jogar.".into()
                 }
@@ -213,7 +320,6 @@ impl LauncherApp {
                 selected.as_ref() == Some(launcher),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
-                this.status = format!("{} selecionado.", item.kind.label()).into();
                 this.select(item.clone());
                 cx.notify();
             }))
@@ -224,6 +330,92 @@ impl LauncherApp {
             .gap_3()
             .children(cards)
             .into_any_element()
+    }
+
+    fn header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tab = |id: &'static str, label: &'static str, page: Page| {
+            nav_tab(id, label, self.page == page).on_click(cx.listener(move |this, _, _, cx| {
+                this.open_page(page, cx);
+                cx.notify();
+            }))
+        };
+        top_bar().child(brand("PaulinSMP")).child(
+            div()
+                .flex()
+                .gap_2()
+                .child(tab("tab-play", "Jogar", Page::Play))
+                .child(tab("tab-mods", "Mods", Page::Mods))
+                .child(tab("tab-settings", "Configurações", Page::Settings)),
+        )
+    }
+
+    fn open_page(&mut self, page: Page, cx: &mut Context<Self>) {
+        self.page = page;
+        if page == Page::Mods && matches!(self.mods, ModsState::Idle) {
+            self.load_mods(cx);
+        }
+    }
+
+    fn open_play_tab(&mut self, tab: PlayTab, cx: &mut Context<Self>) {
+        self.play_tab = tab;
+        if tab == PlayTab::Server && matches!(self.server.ping, ServerPing::NotChecked) {
+            self.refresh_server(cx);
+        }
+    }
+
+    fn play_page(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let tab = |id: &'static str, label: &'static str, target: PlayTab| {
+            sub_tab(id, label, self.play_tab == target).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.open_play_tab(target, cx);
+                    cx.notify();
+                },
+            ))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .child(
+                sub_tab_bar()
+                    .child(tab("sub-launchers", "Launchers", PlayTab::Launchers))
+                    .child(tab("sub-server", "Servidor", PlayTab::Server)),
+            )
+            .child(match self.play_tab {
+                PlayTab::Launchers => self.launchers_tab(cx).into_any_element(),
+                PlayTab::Server => self.server_tab(cx).into_any_element(),
+            })
+    }
+
+    fn launchers_tab(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div().flex().flex_col().flex_1().min_h_0().child(
+            div()
+                .flex()
+                .flex_1()
+                .gap_6()
+                .p_6()
+                .min_h_0()
+                .child(
+                    div()
+                        .id("launcher-list")
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .gap_4()
+                        .overflow_y_scroll()
+                        .child(
+                            div().flex().flex_col().gap_1().child(
+                                div()
+                                    .text_2xl()
+                                    .font_weight(FontWeight::BOLD)
+                                    .child("Escolha seu launcher"),
+                            ),
+                        )
+                        .child(self.launcher_cards(cx)),
+                )
+                .child(self.side_panel(cx)),
+        )
     }
 
     fn side_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -283,6 +475,15 @@ impl LauncherApp {
 impl Render for LauncherApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let ready = self.config.selected.is_some();
+        let (play_label, play_enabled) = if self.busy {
+            ("Aguarde", false)
+        } else if self.game_running {
+            ("Jogando", false)
+        } else if self.is_opening() {
+            ("Abrindo", false)
+        } else {
+            ("Jogar", true)
+        };
 
         div()
             .flex()
@@ -291,58 +492,12 @@ impl Render for LauncherApp {
             .bg(color(theme::BG))
             .font_family(theme::FONT_FAMILY)
             .text_color(color(theme::TEXT))
-            .child(
-                top_bar().child(brand("PaulinSMP")).child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(nav_tab("tab-play", "Jogar", true))
-                        .child(nav_tab("tab-mods", "Mods", false))
-                        .child(nav_tab("tab-settings", "Configurações", false)),
-                ),
-            )
-            .child(
-                sub_tab_bar()
-                    .child(sub_tab("sub-launchers", "Launchers", true))
-                    .child(sub_tab("sub-server", "Servidor", false)),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .gap_6()
-                    .p_6()
-                    .min_h_0()
-                    .child(
-                        div()
-                            .id("launcher-list")
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .gap_4()
-                            .overflow_y_scroll()
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_1()
-                                    .child(
-                                        div()
-                                            .text_2xl()
-                                            .font_weight(FontWeight::BOLD)
-                                            .child("Escolha seu launcher"),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .text_color(color(theme::TEXT_MUTED))
-                                            .child("O Jogar atualiza os mods, prepara o perfil e abre o launcher."),
-                                    ),
-                            )
-                            .child(self.launcher_cards(cx)),
-                    )
-                    .child(self.side_panel(cx)),
-            )
+            .child(self.header(cx))
+            .child(match self.page {
+                Page::Play => self.play_page(cx).into_any_element(),
+                Page::Mods => self.mods_page(cx).into_any_element(),
+                Page::Settings => self.settings_page(cx).into_any_element(),
+            })
             .child(
                 div()
                     .h(px(3.0))
@@ -387,16 +542,15 @@ impl Render for LauncherApp {
                             .flex_col()
                             .flex_1()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .text_lg()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(if ready {
-                                        "Pronto para jogar"
-                                    } else {
-                                        "Escolha um launcher"
-                                    }),
-                            )
+                            .child(div().text_lg().font_weight(FontWeight::BOLD).child(
+                                if self.game_running {
+                                    "Jogando"
+                                } else if ready {
+                                    "Pronto para jogar"
+                                } else {
+                                    "Escolha um launcher"
+                                },
+                            ))
                             .child(
                                 div()
                                     .text_sm()
@@ -406,12 +560,12 @@ impl Render for LauncherApp {
                             ),
                     )
                     .child(
-                        play_button("play", if self.busy { "Aguarde" } else { "Jogar" })
-                            .when(self.busy, |button| button.opacity(0.6).cursor_default())
-                            .on_click(cx.listener(|this, _, _, cx| {
+                        play_button("play", play_label, play_enabled).on_click(cx.listener(
+                            |this, _, _, cx| {
                                 this.play(cx);
                                 cx.notify();
-                            })),
+                            },
+                        )),
                     ),
             )
     }
@@ -437,7 +591,13 @@ fn main() {
                 }),
                 ..Default::default()
             },
-            |_, cx| cx.new(|_| LauncherApp::new()),
+            |_, cx| {
+                cx.new(|cx| {
+                    let app = LauncherApp::new();
+                    app.watch_game(cx);
+                    app
+                })
+            },
         );
         cx.spawn(async move |_| {
             if let Err(error) = window.await {

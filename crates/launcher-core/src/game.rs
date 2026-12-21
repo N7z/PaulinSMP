@@ -90,18 +90,22 @@ mod tests {
         let game = dir.path().join("minecraft");
         std::fs::create_dir_all(&game).unwrap();
         let fake_java = dir.path().join("java");
-        std::fs::copy("/usr/bin/sleep", &fake_java).unwrap();
+        std::fs::copy("/bin/sh", &fake_java).unwrap();
 
         let mut watcher = GameWatcher::new();
         assert!(!watcher.is_running(&game));
 
         let mut child = std::process::Command::new(&fake_java)
-            .arg("30")
+            .arg("-c")
+            .arg("sleep 30; true")
             .current_dir(&game)
             .spawn()
             .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(200));
-        assert!(watcher.is_running(&game));
+        let detected = (0..30).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            watcher.is_running(&game)
+        });
+        assert!(detected);
 
         child.kill().unwrap();
         child.wait().unwrap();

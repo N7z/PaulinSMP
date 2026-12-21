@@ -1,0 +1,78 @@
+{
+    "text.ledger.header.search.pos": "--- Buscando registros em %s ---",
+    "text.ledger.header.search": "------ Buscando registros ------",
+    "text.ledger.header.status": "------ Ledger ------",
+
+    "text.ledger.footer.search": "------- %s [Página %s de %s] %s -------",
+    "text.ledger.footer.page_forward": ">>",
+    "text.ledger.footer.page_forward.hover": "Próxima página",
+    "text.ledger.footer.page_backward": "<<",
+    "text.ledger.footer.page_backward.hover": "Página anterior",
+
+    "text.ledger.status.queue": "Fila do banco de dados: %s",
+    "text.ledger.status.queue.busy": "Ocupada",
+    "text.ledger.status.queue.empty": "Vazia",
+    "text.ledger.status.version": "Versão: %s",
+    "text.ledger.status.discord": "Discord: %s",
+    "text.ledger.status.discord.join": "Clique para entrar",
+    "text.ledger.status.db_type": "Tipo de banco de dados: %s",
+    "text.ledger.status.wiki": "Wiki: %s",
+    "text.ledger.status.wiki.view": "Clique para ver",
+
+    "text.ledger.preview.start": "§d[PaulinSMP]§r Prévia iniciada.",
+
+    "text.ledger.action_message": "%1$s %2$s %3$s %4$s %5$s",
+    "text.ledger.action_message.time_diff": "há %s",
+    "text.ledger.action_message.location.hover": "Clique para teleportar",
+    "text.ledger.action_message.with": "com",
+
+    "text.ledger.rollback.start": "§d[PaulinSMP]§r Desfazendo %s ações...",
+    "text.ledger.rollback.finish": "§d[PaulinSMP]§r Pronto, as ações foram desfeitas.",
+    "text.ledger.rollback.fail": "§d[PaulinSMP]§r Não deu para desfazer %s x%s",
+
+    "text.ledger.restore.start": "§d[PaulinSMP]§r Restaurando %s ações...",
+    "text.ledger.restore.finish": "§d[PaulinSMP]§r Pronto, as ações foram restauradas.",
+    "text.ledger.restore.fail": "§d[PaulinSMP]§r Não deu para restaurar %s x%s",
+
+    "text.ledger.inspect.toggle": "§d[PaulinSMP]§r Modo inspeção: %s",
+    "text.ledger.inspect.on": "ligado",
+    "text.ledger.inspect.off": "desligado",
+
+    "text.ledger.database.busy": "§d[PaulinSMP]§r O banco de dados está ocupado. Isso pode demorar um pouco.",
+
+    "error.ledger.no_cached_params": "§d[PaulinSMP]§r Nenhuma busca salva. Faça uma busca primeiro.",
+    "error.ledger.command.no_results": "§d[PaulinSMP]§r Nenhum resultado para essa busca.",
+    "error.ledger.no_more_pages": "§d[PaulinSMP]§r Não há mais páginas.",
+    "error.ledger.unknown_param": "§d[PaulinSMP]§r Parâmetro desconhecido: %s",
+    "error.ledger.no_preview": "§d[PaulinSMP]§r Nenhuma prévia ativa.",
+    "error.ledger.unspecific.range": "§d[PaulinSMP]§r Informe um raio (range).",
+    "error.ledger.unspecific.range_to_big": "§d[PaulinSMP]§r O raio máximo é %s.",
+    "error.ledger.unspecific.source_or_time": "§d[PaulinSMP]§r Informe uma origem (source) ou um tempo (after).",
+
+    "text.ledger.action.block-place": "colocou",
+    "text.ledger.action.block-break": "quebrou",
+    "text.ledger.action.block-change": "alterou",
+    "text.ledger.action.item-insert": "guardou",
+    "text.ledger.action.item-remove": "tirou",
+    "text.ledger.action.item-pick-up": "pegou",
+    "text.ledger.action.item-drop": "soltou",
+    "text.ledger.action.entity-kill": "matou",
+    "text.ledger.action.entity-change": "alterou",
+
+    "text.ledger.parameter.action.description": "Filtra pelo tipo de ação.",
+    "text.ledger.parameter.after.description": "Filtra por tempo (depois do tempo informado).",
+    "text.ledger.parameter.before.description": "Filtra por tempo (antes do tempo informado). Normalmente você quer usar o after.",
+    "text.ledger.parameter.object.description": "Filtra por objeto. Pode ser um bloco, item ou entidade.",
+    "text.ledger.parameter.range.description": "Filtra por local (raio quadrado ao seu redor).",
+    "text.ledger.parameter.rolledback.description": "Filtra pelo que já foi desfeito.",
+    "text.ledger.parameter.source.description": "Filtra por origem (nome do jogador ou origem com '@').",
+    "text.ledger.parameter.world.description": "Filtra pela dimensão informada.",
+
+    "text.ledger.network.protocols_mismatched": "§d[PaulinSMP]§r Versões de protocolo diferentes: o mod do cliente usa o protocolo %d do Ledger e o servidor usa %d.",
+    "text.ledger.network.no_mod_info": "§d[PaulinSMP]§r Não deu para identificar o mod Ledger do seu cliente.",
+
+    "text.ledger.purge.starting": "------ Limpeza iniciada ------",
+    "text.ledger.purge.complete": "------ Limpeza concluída ------",
+
+    "text.ledger.player.result": "%1$s: Entrou pela primeira vez %2$s. Última entrada: %3$s"
+}

@@ -4,6 +4,7 @@ pub mod game;
 pub mod http;
 pub mod launch;
 pub mod official;
+pub mod options;
 pub mod packwiz;
 pub mod prism;
 pub mod remote;
@@ -79,6 +80,7 @@ pub fn prepare(
 
     progress(Progress::Step("Adicionando o servidor na lista...".into()));
     servers_dat::ensure(&game_dir, &remote.server_name, &remote.server_address)?;
+    options::ensure_defaults(&game_dir)?;
 
     Ok(Prepared {
         remote,

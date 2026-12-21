@@ -68,6 +68,11 @@ EOF
     cp -r "$ROOT/datapacks/sem-netherite" "$SERVER/world/datapacks/"
 }
 
+apply_server_files() {
+    echo "Aplicando configs do servidor (server/)..."
+    cp -r "$ROOT/server/." "$SERVER/"
+}
+
 start() {
     echo "Iniciando servidor (porta 25565, ${MEMORY} de RAM)..."
     cd "$SERVER"
@@ -79,6 +84,7 @@ setup_java
 setup_fabric
 sync_mods
 setup_config
+apply_server_files
 
 if [[ "${1:-}" != "--setup-only" ]]; then
     start

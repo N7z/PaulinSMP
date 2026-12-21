@@ -1,0 +1,64 @@
+pub mod config;
+pub mod detect;
+pub mod http;
+pub mod launch;
+pub mod official;
+pub mod packwiz;
+pub mod prism;
+pub mod remote;
+pub mod servers_dat;
+
+use std::path::PathBuf;
+
+use anyhow::Result;
+
+pub use config::Config;
+pub use detect::{DetectedLauncher, LaunchTarget, LauncherKind, detect_all, from_manual_path};
+pub use launch::launch;
+pub use remote::RemoteConfig;
+
+pub const INSTANCE_NAME: &str = "PaulinSMP";
+
+#[derive(Debug, Clone)]
+pub enum Progress {
+    Step(String),
+    Reading { done: usize, total: usize },
+    Downloading { done: usize, total: usize, name: String },
+}
+
+#[derive(Debug, Clone)]
+pub struct Prepared {
+    pub remote: RemoteConfig,
+    pub pack_version: Option<String>,
+    pub game_dir: PathBuf,
+}
+
+pub fn prepare(launcher: &DetectedLauncher, progress: &(dyn Fn(Progress) + Sync)) -> Result<Prepared> {
+    progress(Progress::Step("Buscando configuração do servidor...".into()));
+    let remote = remote::fetch()?;
+
+    progress(Progress::Step("Lendo o modpack...".into()));
+    let pack = packwiz::fetch_pack(&remote.pack_url)?;
+
+    progress(Progress::Step(format!(
+        "Preparando Minecraft {}...",
+        pack.versions.minecraft
+    )));
+    let game_dir = match launcher.kind {
+        LauncherKind::Prism => prism::prepare(&launcher.data_dir, &pack.versions, remote.memory_mb)?,
+        LauncherKind::Official => {
+            official::prepare(&launcher.data_dir, &pack.versions, remote.memory_mb)?
+        }
+    };
+
+    packwiz::sync(&remote.pack_url, &pack, &game_dir, progress)?;
+
+    progress(Progress::Step("Adicionando o servidor na lista...".into()));
+    servers_dat::ensure(&game_dir, &remote.server_name, &remote.server_address)?;
+
+    Ok(Prepared {
+        remote,
+        pack_version: pack.version,
+        game_dir,
+    })
+}

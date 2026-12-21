@@ -1,0 +1,13 @@
+name = "Iceberg"
+filename = "Iceberg-1.21.1-fabric-1.3.3.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/5faXoLqX/versions/MCZ22wpI/Iceberg-1.21.1-fabric-1.3.3.jar"
+hash-format = "sha512"
+hash = "711e7d5521d06b9ec655789fb50b5045f915c4b854162073b652cf3178af962831fb628e998a29441bbcf207311e247f8d3c7ff21106aabb45f8455b795bff3a"
+
+[update]
+[update.modrinth]
+mod-id = "5faXoLqX"
+version = "MCZ22wpI"

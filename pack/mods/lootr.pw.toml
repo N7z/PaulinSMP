@@ -1,0 +1,13 @@
+name = "Lootr"
+filename = "lootr-fabric-1.21.1-1.11.38.128.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/EltpO5cN/versions/YEKG3CzF/lootr-fabric-1.21.1-1.11.38.128.jar"
+hash-format = "sha512"
+hash = "84dbbf33e2a188dae89e5beb7142bb61af967e9698b354313fd218e27bbb787b01cae4ed81201603768184640b76fcb919f4e411529915cac822d1158372b923"
+
+[update]
+[update.modrinth]
+mod-id = "EltpO5cN"
+version = "YEKG3CzF"

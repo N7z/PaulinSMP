@@ -1,0 +1,13 @@
+name = "Oritech"
+filename = "oritech-fabric-1.21.1-1.2.14.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/4sYI62kA/versions/ktXwClJB/oritech-fabric-1.21.1-1.2.14.jar"
+hash-format = "sha512"
+hash = "1a397f2fb3fe2b11615802d09f6ea8e66e86f6a77c57f739b056347bdcc789507b09526dfc26c52c69d00e658a17338d5de9f8b66c32269d7c2fbda11ad3f951"
+
+[update]
+[update.modrinth]
+mod-id = "4sYI62kA"
+version = "ktXwClJB"

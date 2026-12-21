@@ -1,0 +1,6 @@
+{
+  "pack_url": "https://raw.githubusercontent.com/N7z/PaulinSMP/main/pack/pack.toml",
+  "server_name": "PaulinSMP",
+  "server_address": "localhost",
+  "memory_mb": 4096
+}

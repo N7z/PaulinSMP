@@ -1,0 +1,13 @@
+name = "Supplementaries"
+filename = "supplementaries-1.21.1-4.1.8-fabric.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/fFEIiSDQ/versions/hkiZ4529/supplementaries-1.21.1-4.1.8-fabric.jar"
+hash-format = "sha512"
+hash = "5f64d4eb7e3f624898ad6010adfd393339ee205f716abe97ceeafecc40e3a0729b3015c0d7a9b714d35832e7fc570ce102a650e9ead5afc5d15692adc72ff424"
+
+[update]
+[update.modrinth]
+mod-id = "fFEIiSDQ"
+version = "hkiZ4529"

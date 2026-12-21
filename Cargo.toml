@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = ["crates/launcher-core", "crates/launcher-ui"]
+
+[profile.dev.package.sha1]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3

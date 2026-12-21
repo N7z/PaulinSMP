@@ -1,0 +1,8 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "fabric:all_mods_loaded",
+      "values": ["paulinsmp_receita_desativada"]
+    }
+  ]
+}

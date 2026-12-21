@@ -1,0 +1,13 @@
+name = "PaulinSMP"
+author = "PaulinSMP"
+version = "0.1.0"
+pack-format = "packwiz:1.1.0"
+
+[index]
+file = "index.toml"
+hash-format = "sha256"
+hash = "e11cf1cd681088487156684963b5c2e9e879b2193dccbc27977d56c63cd99677"
+
+[versions]
+fabric = "0.20.1"
+minecraft = "1.21.1"

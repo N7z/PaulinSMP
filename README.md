@@ -13,11 +13,11 @@ Servidor de Minecraft com mods para a galera, e o launcher que mantém todo mund
 
 ## Como o launcher funciona
 
-1. Detecta o Prism Launcher ou o Minecraft Launcher oficial.
+1. Detecta o Prism Launcher, o Minecraft Launcher oficial ou o SKlauncher (3 e 4).
 2. Baixa o `launcher.json` deste repositório e o modpack.
 3. Baixa só os mods de cliente que mudaram e confere o hash de cada um.
-4. Cria a instância (Prism) ou o perfil (oficial) com Minecraft e Fabric, e adiciona o servidor na lista.
-5. Abre o launcher. No Prism já entra direto no servidor.
+4. Cria a instância (Prism e SKlauncher 4) ou o perfil (oficial e SKlauncher 3) com Minecraft e Fabric, e adiciona o servidor na lista.
+5. Abre o launcher. No Prism já entra direto no servidor, e no SKlauncher 4 já abre o jogo.
 
 ## Desenvolvimento
 

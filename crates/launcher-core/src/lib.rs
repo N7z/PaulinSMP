@@ -10,6 +10,7 @@ pub mod prism;
 pub mod remote;
 pub mod server;
 pub mod servers_dat;
+pub mod sklauncher;
 
 use std::path::PathBuf;
 
@@ -50,6 +51,7 @@ pub fn game_dir_for(launcher: &DetectedLauncher) -> PathBuf {
     match launcher.kind {
         LauncherKind::Prism => prism::game_dir(&launcher.data_dir),
         LauncherKind::Official | LauncherKind::SkLauncher => official::game_dir(),
+        LauncherKind::SkLauncher4 => sklauncher::game_dir(&launcher.data_dir),
     }
 }
 
@@ -75,6 +77,9 @@ pub fn prepare(
         LauncherKind::Prism => prism::prepare(&launcher.data_dir, &pack.versions, memory_mb)?,
         LauncherKind::Official | LauncherKind::SkLauncher => {
             official::prepare(&launcher.data_dir, &pack.versions, memory_mb)?
+        }
+        LauncherKind::SkLauncher4 => {
+            sklauncher::prepare(&launcher.data_dir, &pack.versions, memory_mb)?
         }
     };
 

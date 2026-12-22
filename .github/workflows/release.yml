@@ -63,4 +63,4 @@ jobs:
           gh release create "${{ github.ref_name }}" dist/* \
             --repo "${{ github.repository }}" \
             --title "PaulinSMP Launcher ${{ github.ref_name }}" \
-            --notes "Baixe o arquivo do seu sistema e abra. No Windows: PaulinSMP-Launcher-windows.exe. Precisa do Prism Launcher ou do Minecraft Launcher oficial instalado."
+            --notes "Baixe o arquivo do seu sistema e abra. No Windows: PaulinSMP-Launcher-windows.exe. Precisa do Prism Launcher, do Minecraft Launcher oficial ou do SKlauncher instalado."

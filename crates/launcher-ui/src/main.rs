@@ -272,6 +272,10 @@ impl LauncherApp {
                     "Tudo certo! Escolha a instalação PaulinSMP no SKlauncher e clique em Jogar."
                         .into()
                 }
+                LauncherKind::SkLauncher4 => {
+                    "Tudo certo! O SKlauncher vai abrir o jogo sozinho. Se for sua primeira vez nele, faça login e clique em Jogar de novo."
+                        .into()
+                }
             },
             Err(error) => format!("Mods prontos, mas não deu pra abrir o launcher: {error}").into(),
         };
@@ -321,7 +325,7 @@ impl LauncherApp {
                 .py_10()
                 .child(display("Nenhum launcher").text_size(px(26.0)))
                 .child(div().text_sm().text_color(color(theme::TEXT_MUTED)).child(
-                    "Instale o Minecraft Launcher ou o Prism, ou escolha o executável manualmente.",
+                    "Instale o Minecraft Launcher, o Prism ou o SKlauncher, ou escolha o executável manualmente.",
                 ))
                 .child(
                     primary_button("empty-manual", "Escolher executável")

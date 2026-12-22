@@ -25,11 +25,11 @@ pub fn version_id(versions: &Versions, fabric: &str) -> String {
     format!("fabric-loader-{fabric}-{}", versions.minecraft)
 }
 
-fn install_fabric_version(
+pub fn install_fabric_json(
     minecraft_dir: &Path,
     versions: &Versions,
     fabric: &str,
-) -> Result<String> {
+) -> Result<PathBuf> {
     let id = version_id(versions, fabric);
     let version_dir = minecraft_dir.join("versions").join(&id);
     let json_path = version_dir.join(format!("{id}.json"));
@@ -43,6 +43,16 @@ fn install_fabric_version(
         fs::create_dir_all(&version_dir)?;
         fs::write(&json_path, profile)?;
     }
+    Ok(version_dir)
+}
+
+fn install_fabric_version(
+    minecraft_dir: &Path,
+    versions: &Versions,
+    fabric: &str,
+) -> Result<String> {
+    let id = version_id(versions, fabric);
+    let version_dir = install_fabric_json(minecraft_dir, versions, fabric)?;
     let jar_path = version_dir.join(format!("{id}.jar"));
     if !jar_path.exists() {
         fs::write(jar_path, [])?;

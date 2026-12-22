@@ -6,6 +6,7 @@ fn main() -> anyhow::Result<()> {
     let mut args = std::env::args().skip(1);
     let kind = match args.next().as_deref() {
         Some("official") => LauncherKind::Official,
+        Some("sklauncher") => LauncherKind::SkLauncher4,
         _ => LauncherKind::Prism,
     };
     let data_dir = PathBuf::from(args.next().expect("informe a pasta de dados do launcher"));

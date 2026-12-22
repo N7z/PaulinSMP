@@ -1,12 +1,12 @@
 name = "PaulinSMP"
 author = "PaulinSMP"
-version = "0.1.0"
+version = "0.2.0"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "e11cf1cd681088487156684963b5c2e9e879b2193dccbc27977d56c63cd99677"
+hash = "35f15251257fcdd9cc22191fa2c4925e4af11a8680240b224d3cb2570968a3b6"
 
 [versions]
 fabric = "0.20.1"

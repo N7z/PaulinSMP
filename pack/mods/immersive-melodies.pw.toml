@@ -1,0 +1,13 @@
+name = "Immersive Melodies"
+filename = "immersive_melodies-fabric-0.8.6+1.21.1.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/TaSmHw8V/versions/JO8KXeIQ/immersive_melodies-fabric-0.8.6%2B1.21.1.jar"
+hash-format = "sha512"
+hash = "a7b6d8dd4879a30492d15008dbdc3e8e0f32d313d136b535ba51a8a3d38e5b858bcc5e49e936d1561e66aa495408f4fd83a370f62c1819d96c633dd8177c683a"
+
+[update]
+[update.modrinth]
+mod-id = "TaSmHw8V"
+version = "JO8KXeIQ"

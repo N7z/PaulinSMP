@@ -1,0 +1,13 @@
+name = "Man of Many Planes"
+filename = "man_of_many_planes-0.2.3+1.21.1-fabric.jar"
+side = "both"
+
+[download]
+url = "https://cdn.modrinth.com/data/9qdTHi0q/versions/PV6l5z4Y/man_of_many_planes-0.2.3%2B1.21.1-fabric.jar"
+hash-format = "sha512"
+hash = "5133e23d0f462060b00c68cd477b8ea9a3426f7335c371d33e08eb763832725e9786da4883ba5d92ec69d8bbe32b2d69b70fdf3af26d609245e8ccbc65b75e09"
+
+[update]
+[update.modrinth]
+mod-id = "9qdTHi0q"
+version = "PV6l5z4Y"

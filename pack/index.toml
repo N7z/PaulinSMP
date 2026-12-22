@@ -16,13 +16,28 @@ hash = "16f4aa64663e05ba013f9a38c69695e4086a6403575adb29b1379b417d28e519"
 metafile = true
 
 [[files]]
+file = "mods/better-combat.pw.toml"
+hash = "fd26bc20d42bbfe70f7043828590036224064406eecec6fa130058c2add97404"
+metafile = true
+
+[[files]]
 file = "mods/bosses-of-mass-destruction.pw.toml"
 hash = "a422ef6a7f82a953641937ef746ee775788d91a219794fc0d4563bbd5c22c947"
 metafile = true
 
 [[files]]
+file = "mods/camerapture.pw.toml"
+hash = "fa0c1c93c221d9a770a9b174a63e18622fa8a895b6573b5b94deb5bb12a25eba"
+metafile = true
+
+[[files]]
 file = "mods/cardinal-components-api.pw.toml"
 hash = "0c345c80310a4bd58c757e43d6060338a85d34eaffcb674a6e9cbf22ecbc9cb8"
+metafile = true
+
+[[files]]
+file = "mods/carry-on.pw.toml"
+hash = "56233a4843ee3c838d3ac5d6add8561b8f0201680bc37380a1308720a52d80cc"
 metafile = true
 
 [[files]]
@@ -106,6 +121,11 @@ hash = "e8cdf05009121cf192e77490a2810307bb6ebd363b39f6ec006437334fa16b44"
 metafile = true
 
 [[files]]
+file = "mods/fzzy-config.pw.toml"
+hash = "cbeb48d7af1bcb06af49d2b1d443929dc144cd36922006a6a66f3e1d0777cc5c"
+metafile = true
+
+[[files]]
 file = "mods/geckolib.pw.toml"
 hash = "8b8bd0d850e997ae5c80d40b1da0d0b04fa08d64a11e6b140bad3f073c6c0434"
 metafile = true
@@ -136,6 +156,11 @@ hash = "6d8a4330f108d0ff14952324c936057e13b25ea5809e6d23c7fb4ce5f7a74c9c"
 metafile = true
 
 [[files]]
+file = "mods/immersive-melodies.pw.toml"
+hash = "bc48378fa5919ed4a38bc549cf006514857d865ebc1239ed2a7fa205ebcdcede"
+metafile = true
+
+[[files]]
 file = "mods/iris.pw.toml"
 hash = "6ee94689dd67f0210e07feafac8140e8968bcbcd67defcfbdcd677cf78943900"
 metafile = true
@@ -163,6 +188,11 @@ metafile = true
 [[files]]
 file = "mods/ledger.pw.toml"
 hash = "c12090d1aa1239085a4b3d790900823ad14a40eacbd8fa42d9626d22995a8a80"
+metafile = true
+
+[[files]]
+file = "mods/lets-do-vinery.pw.toml"
+hash = "d8fb76a3aa851f9b4ab7e63506d06185b60f64476ec8e5463e1f8052dce494f5"
 metafile = true
 
 [[files]]
@@ -198,6 +228,11 @@ metafile = true
 [[files]]
 file = "mods/macaws-windows.pw.toml"
 hash = "6803e0debba4fb27c735ccb139d26ae4c7744b8a7d2ac500d4f56b1d411faeea"
+metafile = true
+
+[[files]]
+file = "mods/man-of-many-planes.pw.toml"
+hash = "e234cc0d87d1b6999b20767cfbc30af2b94b3f96fa26a25dcf0ae50964fdfb17"
 metafile = true
 
 [[files]]
@@ -251,6 +286,16 @@ hash = "2e2c1b47b513663871e71c89a699c66ac9fcc97633f007ed064ce4410f220f5a"
 metafile = true
 
 [[files]]
+file = "mods/playeranimator.pw.toml"
+hash = "f89967ea9150d6e5371057dc31fc8b8180c79808410ee6318088fcf78a16f58f"
+metafile = true
+
+[[files]]
+file = "mods/polymer.pw.toml"
+hash = "98da190eb33a9f81e8f135e755b3c2dea15de442ae29a4959976812a8d880fed"
+metafile = true
+
+[[files]]
 file = "mods/prism-lib.pw.toml"
 hash = "929451a8a40947f09ea52d6037d336b0012d4c19efbe0bddf30ad32b70df9fb2"
 metafile = true
@@ -281,13 +326,33 @@ hash = "de46d84147e489e654a3627c40bfeaff66af7896fb7b9bc87eb7ea4cccf30a85"
 metafile = true
 
 [[files]]
+file = "mods/simply-swords.pw.toml"
+hash = "e21c031845dcc1a21186d278be5f51f9b901b23da9661a227d8f38b27a92f340"
+metafile = true
+
+[[files]]
+file = "mods/simply-tooltips.pw.toml"
+hash = "739e9481ac5b7bf689976a29a7569cd26d7c80d9d18338dc8ed073e8c7309b6f"
+metafile = true
+
+[[files]]
 file = "mods/skinrestorer.pw.toml"
 hash = "348d334a61a6b9ae335150ed7293a65c70a1868ed8ccb36caf10f3782877cbed"
 metafile = true
 
 [[files]]
+file = "mods/small-ships.pw.toml"
+hash = "a7d9ae6416164616b30a4fe1bc83c714d8cd0ab2823257285470ab632c6b9db1"
+metafile = true
+
+[[files]]
 file = "mods/sodium.pw.toml"
 hash = "4d96854edd65d5ce63304a3e04126be17a08a9c0c7de603eda3914524aa24164"
+metafile = true
+
+[[files]]
+file = "mods/sound-physics-remastered.pw.toml"
+hash = "2f17d56aa017e32a197dfe6dd3d4a84787d7b327ffa9d59b30850f7d95b797f2"
 metafile = true
 
 [[files]]
@@ -311,13 +376,28 @@ hash = "ee6c20ec310168b0939c2024c92582fde4e3b17f029bbdfe4ef8719ad94b10c2"
 metafile = true
 
 [[files]]
+file = "mods/toms-storage.pw.toml"
+hash = "a8d6d924b7b2b2e6c0cdfaf76bc54e1d4a7cf04351b06b66a2fa6dc959beeb93"
+metafile = true
+
+[[files]]
 file = "mods/towns-and-towers.pw.toml"
 hash = "a9afe82b3d1b4975dd9f8b3272898450aeb29365678b3779059977301f88c101"
 metafile = true
 
 [[files]]
+file = "mods/travelersbackpack.pw.toml"
+hash = "28a68874ca2bf7d85b40968a42c68444f2512a95ab49e18d9df82e186be78b94"
+metafile = true
+
+[[files]]
 file = "mods/trinkets.pw.toml"
 hash = "860812150cb54f0d9ee1bce7b72798b6cc5f752bb05709f0c60231d054ec281d"
+metafile = true
+
+[[files]]
+file = "mods/universal-graves.pw.toml"
+hash = "695176ca996e639044d0d526cd6c56a95c9897e85e7a8119a2d14a712f755733"
 metafile = true
 
 [[files]]
